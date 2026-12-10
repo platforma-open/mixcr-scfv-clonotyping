@@ -160,9 +160,10 @@ TestMemSettingRaisesTheCloneRowFloor := func() {
 	test.isEqual(32, resources.cloneRow("assemble", "none").memFloor)
 }
 
-TestFixedRamReplacesTheRowMemory := func() {
+TestReportSizingReplacesTheRowMemory := func() {
 	r := resources.stepRow("assemble", "none", undefined)
-	test.isEqual("46GiB", applied(r, undefined, "46GiB").ram)
+	byReport := resources.fromReport(resources.reportRow("assemble", "none", undefined), { estimatedInitialClones: 1243243 })
+	test.isEqual("46GiB", applied(r, undefined, byReport).ram)
 	test.isTrue(f.isFormula(applied(r, undefined, undefined).ram))
 }
 
@@ -255,4 +256,62 @@ TestQueuesFollowMixcrClonotyping := func() {
 TestStaticFallback := func() {
 	test.isEqual(64 * GIB, f.fallbackOf(resources.ram(resources.row("assembleScfv"))))
 	test.isEqual(100 * GIB, f.fallbackOf(resources.ram(resources.stepRow("assemble", "none", 100))))
+}
+
+// A command stand-in that records what apply sets on it.
+_fakeCmd := func() {
+	cmd := {}
+	cmd.resources = func(req) { cmd.queue = req.queue; cmd.onCPU = req.onCPU; return cmd }
+	cmd.oomRetry = func() { cmd.oomRetries = 2; return cmd }
+	return cmd
+}
+
+_retries := func(queue) { return true }
+_noRetries := func(queue) { return false }
+
+// _evalGiB evaluates a memory request for input files of the given total size, in GiB.
+_evalGiB := func(v, inputBytes) {
+	if !f.isFormula(v) {
+		return v
+	}
+	ast := f.resolveAst(f.astOf(v), { input: ["in"] }, ["in"])
+	return f.evaluateResource(ast, { size: func(files) { return inputBytes } }, "test") / GIB
+}
+
+TestWithoutRetriesTheRequestIsUnchanged := func() {
+	cmd := resources.applyWith(_fakeCmd(), resources.stepRow("align", "none", undefined), undefined, undefined, _noRetries)
+	test.isEqual("16GiB", cmd.onCPU.ram)
+	test.isTrue(is_undefined(cmd.oomRetries))
+}
+
+TestWithRetriesTheFloorAndInterceptHalveAndTheSlopeIs80Percent := func() {
+	// max(32, 6 + 14 x GiB) becomes max(16, 3 + 11.2 x GiB)
+	cmd := resources.applyWith(_fakeCmd(), resources.stepRow("refineTagsAndSort", "none", undefined), undefined, undefined, _retries)
+	test.isEqual(16, _evalGiB(cmd.onCPU.ram, GIB))
+	test.isEqual(115, _evalGiB(cmd.onCPU.ram, 10 * GIB))
+	test.isEqual(2, cmd.oomRetries)
+	test.isEqual("8GiB", resources.applyWith(_fakeCmd(), resources.stepRow("align", "none", undefined), undefined, undefined, _retries).onCPU.ram)
+}
+
+TestWithRetriesAReportSizedRequestScalesTheSameWay := func() {
+	r := resources.reportRow("assemble", "none", undefined)
+	byReport := resources.fromReport(r, { estimatedInitialClones: 2000000 })
+	// max(32, 37 x 2) = 74 becomes max(16, 29.6 x 2) = 60
+	test.isEqual("74GiB", resources.applyWith(_fakeCmd(), resources.stepRow("assemble", "none", undefined), undefined, byReport, _noRetries).onCPU.ram)
+	test.isEqual("60GiB", resources.applyWith(_fakeCmd(), resources.stepRow("assemble", "none", undefined), undefined, byReport, _retries).onCPU.ram)
+	test.isTrue(is_undefined(resources.fromReport(r, {})))
+}
+
+TestWithRetriesAMemorySettingIsKeptAndNotRetried := func() {
+	// a setting above the row's floor raises it; one below it keeps today's request
+	for c in [[40, "40GiB"], [8, "16GiB"]] {
+		cmd := resources.applyWith(_fakeCmd(), resources.stepRow("align", "none", c[0]), undefined, undefined, _retries)
+		test.isEqual(c[1], cmd.onCPU.ram)
+		test.isTrue(is_undefined(cmd.oomRetries))
+	}
+	// A memory setting on report-sized assemble keeps the report sizing with the user floor, not retried.
+	byReport := resources.fromReport(resources.reportRow("assemble", "none", 250), { estimatedInitialClones: 2000000 })
+	cmd := resources.applyWith(_fakeCmd(), resources.stepRow("assemble", "none", 250), undefined, byReport, _retries)
+	test.isEqual("250GiB", cmd.onCPU.ram)
+	test.isTrue(is_undefined(cmd.oomRetries))
 }
