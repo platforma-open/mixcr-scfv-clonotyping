@@ -1,5 +1,7 @@
 # @platforma-open/milaboratories.mixcr-scfv-clonotyping.workflow
 
+## 3.13.0
+
 ## 3.12.0
 
 ### Minor Changes

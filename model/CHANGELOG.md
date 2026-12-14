@@ -1,5 +1,15 @@
 # @platforma-open/milaboratories.mixcr-scfv-clonotyping.model
 
+## 3.13.0
+
+### Minor Changes
+
+- bc57ea6: Declare `applyParams`, the inverse of `templateParams`: params are written onto the block's data, keeping the memory and CPU settings and the table view state the params do not describe.
+
+### Patch Changes
+
+- 95286d4: Update the SDK to 1.97 (model and ui-vue 1.97.0, test 1.97.3).
+
 ## 3.12.0
 
 ### Minor Changes
