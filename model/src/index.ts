@@ -24,6 +24,7 @@ import type {
   StopCodonType,
 } from "@platforma-open/milaboratories.mixcr-scfv-clonotyping.kind";
 import { kind } from "@platforma-open/milaboratories.mixcr-scfv-clonotyping.kind";
+import { applyParams, paramDefaults, templateParams } from "./params";
 import { ProgressPrefix } from "./progress";
 import { stepMemFloorsFor, type StepDefaults } from "./steps";
 
@@ -103,7 +104,7 @@ type LegacyUiState = {
   tableState: PlDataTableStateV2;
 };
 
-const dataModel = new DataModelBuilder({ kind })
+export const dataModel = new DataModelBuilder({ kind })
   .from<BlockDataV1>("v1")
   .upgradeLegacy<LegacyBlockArgs, LegacyUiState>(({ args, uiState }) => ({
     ...args,
@@ -125,38 +126,11 @@ const dataModel = new DataModelBuilder({ kind })
     assembleScfvMem: data.assembleScfvMem === 64 ? undefined : data.assembleScfvMem,
     assembleScfvCpu: data.assembleScfvCpu === 4 ? undefined : data.assembleScfvCpu,
   }))
-  // A block created from a template starts on the params its kind accepted; one
-  // created by hand gets the same defaults this function used to hand out
-  // unconditionally. The fields the contract leaves out are either machine-local
-  // (the two processes' memory and CPU), view state (`tableState`), or derived
-  // from the input picked in the UI (`subtitleLabel`).
-  .init(({ params }) => ({
-    customBlockLabel: params?.customBlockLabel ?? "",
-    input: params?.input,
-    species: params?.species,
-    linker: params?.linker,
-    hinge: params?.hinge ?? "",
-    order: params?.order ?? "hl",
-    heavyTagPattern: params?.heavyTagPattern,
-    heavyAssemblingFeature: params?.heavyAssemblingFeature ?? "FR1:FR4",
-    lightTagPattern: params?.lightTagPattern,
-    lightAssemblingFeature: params?.lightAssemblingFeature ?? "FR1:FR4",
-    customRefMode: params?.customRefMode ?? "builtin",
-    scFvSequence: params?.scFvSequence,
-    heavyChainSequence: params?.heavyChainSequence,
-    lightChainSequence: params?.lightChainSequence,
-    lightImputeSequence: params?.lightImputeSequence,
-    imputeLight: params?.imputeLight ?? false,
-    heavyVGenes: params?.heavyVGenes,
-    heavyJGenes: params?.heavyJGenes,
-    lightVGenes: params?.lightVGenes,
-    lightJGenes: params?.lightJGenes,
-    cloneClusteringMode: params?.cloneClusteringMode ?? "relaxed",
-    stopCodonTypes: params?.stopCodonTypes,
-    stopCodonReplacements: params?.stopCodonReplacements,
+  // The defaults only: the block declares `applyParams`, so a block created from params is
+  // `applyParams(defaults, params)` and `init` never sees them.
+  .init(() => ({
+    ...paramDefaults(),
     tableState: createPlDataTableStateV2(),
-    runMode: params?.runMode ?? "full",
-    limitInput: params?.limitInput,
   }));
 
 type LogKey = PColumnResourceMapData<unknown>["data"][number]["key"];
@@ -285,34 +259,9 @@ export const platforma = BlockModelV3.create({ dataModel, kind })
     };
   })
 
-  // Inverse of the kind's init-params contract.
-  .templateParams((data) => ({
-    customBlockLabel: data.customBlockLabel,
-    input: data.input,
-    species: data.species,
-    customRefMode: data.customRefMode,
-    scFvSequence: data.scFvSequence,
-    heavyChainSequence: data.heavyChainSequence,
-    lightChainSequence: data.lightChainSequence,
-    imputeLight: data.imputeLight,
-    lightImputeSequence: data.lightImputeSequence,
-    heavyVGenes: data.heavyVGenes,
-    heavyJGenes: data.heavyJGenes,
-    lightVGenes: data.lightVGenes,
-    lightJGenes: data.lightJGenes,
-    linker: data.linker,
-    hinge: data.hinge,
-    order: data.order,
-    heavyTagPattern: data.heavyTagPattern,
-    heavyAssemblingFeature: data.heavyAssemblingFeature,
-    lightTagPattern: data.lightTagPattern,
-    lightAssemblingFeature: data.lightAssemblingFeature,
-    cloneClusteringMode: data.cloneClusteringMode,
-    stopCodonTypes: data.stopCodonTypes,
-    stopCodonReplacements: data.stopCodonReplacements,
-    runMode: data.runMode,
-    limitInput: data.limitInput,
-  }))
+  .templateParams(templateParams)
+
+  .applyParams(applyParams)
 
   .retentiveOutput("inputOptions", (ctx) => {
     return ctx.resultPool.getOptions((v) => {
