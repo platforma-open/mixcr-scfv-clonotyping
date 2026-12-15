@@ -422,13 +422,17 @@ function setStepMemFloor(step: string, v: number | undefined) {
 }
 
 // What a step gets with no value of its own: the workflow's default floor, raised to MiXCR Minimum
-// Memory when that is larger. "default" until the prerun has published the defaults.
+// Memory when that is larger. "default" until the prerun has published the defaults. Where the
+// backend retries and no memory is set, the step starts at the lowered floor and retries.
 function stepMemPlaceholder(step: string): string {
   const cls = mixcrSteps.value.includes("refineTagsAndSort") ? "umi" : "none";
   const d = app.model.outputs.stepDefaults?.[cls]?.[step];
   if (d === undefined) return "default";
-  const floor = Math.max(d.memFloor, app.model.data.mixcrMem ?? 0);
-  return d.byCloneCount ? `by clone count (≥ ${floor})` : `default (${floor})`;
+  const mixcrMem = app.model.data.mixcrMem;
+  const first = mixcrMem === undefined ? d.firstMemFloor : undefined;
+  const floor = first ?? Math.max(d.memFloor, mixcrMem ?? 0);
+  const then = first !== undefined ? ", then 2x, 4x" : "";
+  return d.byCloneCount ? `by clone count (≥ ${floor}${then})` : `default (${floor}${then})`;
 }
 </script>
 
@@ -850,7 +854,8 @@ heavy-seq + linker + light-seq (or reverse)"
       <template #tooltip>
         Each MiXCR step and the clone and alignment exports are sized from the size of the files
         they read. Set this to give every one at least this much. A value under Per-step memory
-        replaces it for that step. The QC report export keeps its own fixed memory.
+        replaces it for that step. The QC report export keeps its own fixed memory. Any value set
+        here turns off the automatic retries of a run out of memory for these steps.
       </template>
     </PlNumberField>
     <PlAccordionSection label="Per-step memory">
@@ -867,7 +872,9 @@ heavy-seq + linker + light-seq (or reverse)"
       >
         <template #tooltip>
           The least memory this step gets, whatever its input size; it replaces MiXCR Minimum Memory
-          for this step. The step still gets more when its input needs more.
+          for this step. The step still gets more when its input needs more. "Then 2x, 4x": the step
+          starts at the floor shown, and a run out of memory is retried at twice and four times its
+          request. A value typed here sets a minimum, not an exact amount, and turns off retries.
         </template>
       </PlNumberField>
     </PlAccordionSection>
