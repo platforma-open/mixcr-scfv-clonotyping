@@ -122,14 +122,14 @@ run := func(plan, from, ctx) {
 		}
 
 		floorGiB := resources.stepFloor(c.key, ctx.mixcrMem, ctx.stepMemFloors)
-		fixedRam := undefined
+		byReport := undefined
 		if !is_undefined(ctx.alignReport) && hasCloneRow(c) {
-			fixedRam = resources.ramFromReport(resources.reportRow(c.key, ctx.stepClass, floorGiB), ctx.alignReport)
-			if is_undefined(fixedRam) {
+			byReport = resources.fromReport(resources.reportRow(c.key, ctx.stepClass, floorGiB), ctx.alignReport)
+			if is_undefined(byReport) {
 				ll.print("the align report has no clone estimate; %v is sized from its input", c.key)
 			}
 		}
-		resources.apply(cmd, resources.stepRow(c.key, ctx.stepClass, floorGiB), ctx.mixcrCpu, fixedRam)
+		resources.apply(cmd, resources.stepRow(c.key, ctx.stepClass, floorGiB), ctx.mixcrCpu, byReport)
 		cachePeriod := c.writesFinalOutput ? CACHE_PERIOD : INTERMEDIATE_CACHE_PERIOD
 		r := cmd.cache(cachePeriod).run()
 		ctx.logs[c.logKey] = r.getStdoutStream()
