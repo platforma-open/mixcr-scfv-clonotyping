@@ -1,5 +1,13 @@
 # @platforma-open/milaboratories.mixcr-scfv-clonotyping.ui
 
+## 3.13.1
+
+### Patch Changes
+
+- cd244bd: On servers that retry out-of-memory jobs, MiXCR steps first request less memory (about two thirds of today's request; 80% for `assemble` sized from the clone estimate), and each automatic retry doubles it. The exports, the planning step and the scFv assembly and annotation keep their request and also retry. Step settings show the lowered first request.
+- Updated dependencies [cd244bd]
+  - @platforma-open/milaboratories.mixcr-scfv-clonotyping.model@3.13.1
+
 ## 3.13.0
 
 ### Patch Changes
